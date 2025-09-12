@@ -1,16 +1,25 @@
+# src/app.py
 from fastapi import FastAPI
 from pydantic import BaseModel
 import joblib
 import pandas as pd
-
-# Load trained model
 import os
-model_path = os.path.join(os.path.dirname(__file__), "..", "models", "model.pkl")
+
+# -------------------------
+# Load trained model + encoder
+# -------------------------
+model_path = os.path.join(os.path.dirname(__file__), "..", "models", "disease_model.pkl")
+encoder_path = os.path.join(os.path.dirname(__file__), "..", "models", "label_encoder.pkl")
+
 model = joblib.load(model_path)
+label_encoder = joblib.load(encoder_path)
 
-app = FastAPI(title="Waterborne Disease Predictor")
+# -------------------------
+# FastAPI App
+# -------------------------
+app = FastAPI(title="💧 Waterborne Disease Predictor API")
 
-# Define input data model
+# Input data model
 class PatientSymptoms(BaseModel):
     Diarrhea: int = 0
     Dehydration: int = 0
@@ -25,10 +34,19 @@ class PatientSymptoms(BaseModel):
     Headache: int = 0
     Muscle_Pain: int = 0
 
+
+@app.get("/")
+def home():
+    return {"message": "🌍 Waterborne Disease Predictor API is running!"}
+
+
 @app.post("/predict")
 def predict_disease(symptoms: PatientSymptoms):
     # Convert input to DataFrame
     input_data = pd.DataFrame([symptoms.dict()])
-    # Predict disease
-    prediction = model.predict(input_data)[0]
-    return {"predicted_disease": prediction}
+
+    # Predict class
+    pred_class = model.predict(input_data)[0]
+    pred_disease = label_encoder.inverse_transform([pred_class])[0]
+
+    return {"predicted_disease": pred_disease}
